@@ -10,7 +10,7 @@ const roboto = Roboto({
 })
 
 export const metadata: Metadata = {
-  title: 'Folio Books | New and used books across India',
+  title: 'Easy Books | New and used books across India',
   description:
     'Shop new releases and carefully graded used books, delivered across India. Pay with UPI, cards or cash on delivery. Free delivery on orders over ₹499.',
   generator: 'v0.app',

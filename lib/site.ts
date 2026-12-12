@@ -1,4 +1,4 @@
-export const siteName = 'Folio Books'
+export const siteName = 'Easy Books'
 
 export const storeDetails = {
   freeShippingThreshold: 499,

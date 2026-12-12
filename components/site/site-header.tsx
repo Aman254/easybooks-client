@@ -17,7 +17,7 @@ export function SiteHeader() {
         <SiteLogo />
 
         <nav aria-label="Main" className="hidden md:block">
-          <ul className="flex items-center gap-7 text-sm font-semibold text-muted-foreground">
+          {/* <ul className="flex items-center gap-7 text-sm font-semibold text-muted-foreground">
             {siteNavigation.map((item) => (
               <li key={item.href}>
                 <a href={item.href} className="transition-colors hover:text-foreground">
@@ -25,7 +25,7 @@ export function SiteHeader() {
                 </a>
               </li>
             ))}
-          </ul>
+          </ul> */}
         </nav>
 
         <div className="flex items-center gap-2">

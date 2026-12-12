@@ -4,8 +4,8 @@ import { AuthShell } from '@/components/auth/auth-shell'
 import { SignUpForm } from '@/components/auth/signup-form'
 
 export const metadata: Metadata = {
-  title: 'Create account | Folio Books',
-  description: 'Create a Folio Books account to shop new and used books and track every order.',
+  title: 'Create account | Easy Books',
+  description: 'Create a Easy Books account to shop new and used books and track every order.',
 }
 
 export default function SignUpPage() {

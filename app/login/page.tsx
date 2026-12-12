@@ -4,19 +4,23 @@ import { AuthShell } from '@/components/auth/auth-shell'
 import { LoginForm } from '@/components/auth/login-form'
 
 export const metadata: Metadata = {
-  title: 'Sign in | Folio Books',
-  description: 'Sign in to your Folio Books account to track your orders.',
+  title: 'Sign in | EasyBooks',
+  description:
+    'Sign in to EasyBooks and continue your reading journey.',
 }
 
 export default function LoginPage() {
   return (
     <AuthShell
-      title="Welcome back"
-      description="Sign in to track your orders and manage your account."
+      title="Welcome back."
+      description="Your next chapter is waiting. Sign in to continue your reading journey."
       footer={
         <p>
-          New to Folio?{' '}
-          <Link href="/signup" className="font-medium text-foreground underline underline-offset-4">
+          New to EasyBooks?{' '}
+          <Link
+            href="/signup"
+            className="font-semibold text-primary underline-offset-4 hover:underline"
+          >
             Create an account
           </Link>
         </p>
