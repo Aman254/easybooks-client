@@ -3,7 +3,7 @@ import { FeaturedBooks } from '@/components/home/featured-books'
 import { WhyEasyBooks } from '@/components/home/why-folio'
 import { SiteFooter } from '@/components/site/site-footer'
 import { SiteHeader } from '@/components/site/site-header'
-import { SparkMascot } from '@/components/site/spark-mascot'
+// import { SparkMascot } from '@/components/site/spark-mascot'
 
 export default function HomePage() {
   return (
