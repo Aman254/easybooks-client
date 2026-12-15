@@ -2,6 +2,10 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Roboto } from 'next/font/google'
 import './globals.css'
+import { ReduxProvider } from '@/components/providers/redux-providers'
+import { RegistrationProvider } from '@/components/providers/registration-provider'
+import { Suspense } from 'react'
+
 
 const roboto = Roboto({
   subsets: ['latin'],
@@ -42,7 +46,14 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${roboto.variable} bg-background`}>
       <body className="font-sans antialiased">
-        {children}
+        <Suspense fallback={null}>
+        <ReduxProvider>
+          <RegistrationProvider>
+            {children}
+          </RegistrationProvider>
+
+        </ReduxProvider>
+        </Suspense>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

@@ -1,57 +1,130 @@
 'use client'
 
 import { useId, useState, type FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
+import axios from 'axios'
+import { z } from 'zod'
+
 import { FormField, PasswordField } from '@/components/auth/form-field'
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
 import { Button } from '@/components/site/button'
-import { accountsUnavailableMessage } from '@/lib/site'
-import { isValidEmail } from '@/lib/validation'
 
-const minimumPasswordLength = 8
+import { useRegistration } from '@/components/providers/registration-provider'
 
-type SignUpErrors = Partial<Record<'name' | 'email' | 'password' | 'confirmPassword', string>>
+import { useAppDispatch } from '@/store/hooks'
+import {
+  setRegistrationDetails,
+  setRegistrationOtpDetails,
+  clearRegistrationDetails,
+} from '@/store/features/registration/registration.slice'
+
+import {
+  signUpSchema,
+  type SignUpErrors,
+} from '@/lib/validations/auth.schema'
+
+import { sendRegistrationOtp } from '@/lib/api/auth.api'
 
 export function SignUpForm() {
   const formId = useId()
+  const router = useRouter()
+  const dispatch = useAppDispatch()
+
+  const { setPassword, clearPassword } = useRegistration()
+
   const [errors, setErrors] = useState<SignUpErrors>({})
-  const [notice, setNotice] = useState<string | null>(null)
+  const [apiError, setApiError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   function handleGoogleSignUp() {
-    setErrors({})
-    setNotice(accountsUnavailableMessage)
+    setApiError('Google sign up is not available yet.')
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const name = String(formData.get('name') ?? '').trim()
-    const email = String(formData.get('email') ?? '').trim()
-    const password = String(formData.get('password') ?? '')
-    const confirmPassword = String(formData.get('confirmPassword') ?? '')
 
-    const nextErrors: SignUpErrors = {}
-    if (!name) {
-      nextErrors.name = 'Enter your name.'
-    }
-    if (!email) {
-      nextErrors.email = 'Enter your email address.'
-    } else if (!isValidEmail(email)) {
-      nextErrors.email = 'Enter an email address like name@example.com.'
-    }
-    if (password.length < minimumPasswordLength) {
-      nextErrors.password = `Use at least ${minimumPasswordLength} characters.`
-    }
-    if (confirmPassword !== password) {
-      nextErrors.confirmPassword = 'Passwords do not match.'
+    if (isSubmitting) return
+
+    const form = event.currentTarget
+    const formData = new FormData(form)
+
+    setApiError(null)
+
+    const result = signUpSchema.safeParse(
+      Object.fromEntries(formData)
+    )
+
+    if (!result.success) {
+      const { fieldErrors } = z.flattenError(result.error)
+
+      const nextErrors: SignUpErrors = {
+        firstName: fieldErrors.firstName?.[0],
+        lastName: fieldErrors.lastName?.[0],
+        email: fieldErrors.email?.[0],
+        password: fieldErrors.password?.[0],
+        confirmPassword: fieldErrors.confirmPassword?.[0],
+      }
+
+      setErrors(nextErrors)
+
+      const firstInvalidField = Object.keys(fieldErrors)[0]
+
+      if (firstInvalidField) {
+        const field = form.elements.namedItem(firstInvalidField)
+
+        if (field instanceof HTMLInputElement) {
+          field.focus()
+        }
+      }
+
+      return
     }
 
-    setErrors(nextErrors)
-    setNotice(Object.keys(nextErrors).length === 0 ? accountsUnavailableMessage : null)
+    setErrors({})
+    setIsSubmitting(true)
 
-    const firstInvalidField = Object.keys(nextErrors)[0]
-    if (firstInvalidField) {
-      const field = event.currentTarget.elements.namedItem(firstInvalidField)
-      if (field instanceof HTMLInputElement) field.focus()
+    const { firstName, lastName, email, password } = result.data
+
+    dispatch(clearRegistrationDetails())
+    clearPassword()
+
+    try {
+      const response = await sendRegistrationOtp({ email })
+
+      dispatch(
+        setRegistrationDetails({
+          firstName,
+          lastName,
+          email,
+        })
+      )
+
+      setPassword(password)
+
+      dispatch(
+        setRegistrationOtpDetails({
+          expiresIn: response.expiresIn,
+          resendAfter: response.resendAfter,
+          sentAt: Date.now(),
+        })
+      )
+
+      form.reset()
+      setErrors({})
+      setApiError(null)
+
+      router.push('/verify-email')
+    } catch (error) {
+      if (axios.isAxiosError<{ message?: string }>(error)) {
+        setApiError(
+          error.response?.data?.message ||
+          'Unable to send verification code. Please try again.'
+        )
+      } else {
+        setApiError('Something went wrong. Please try again.')
+      }
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -65,50 +138,82 @@ export function SignUpForm() {
         <span aria-hidden="true" className="h-px flex-1 bg-line" />
       </div>
 
-      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <FormField
-          id={`${formId}-name`}
-          name="name"
-          label="Full name"
-          placeholder="Alex Morgan"
-          autoComplete="name"
-          error={errors.name}
-        />
-        <FormField
-          id={`${formId}-email`}
-          name="email"
-          type="email"
-          label="Email"
-          placeholder="you@example.com"
-          autoComplete="email"
-          inputMode="email"
-          spellCheck={false}
-          error={errors.email}
-        />
-        <PasswordField
-          id={`${formId}-password`}
-          name="password"
-          label="Password"
-          autoComplete="new-password"
-          hint={`At least ${minimumPasswordLength} characters.`}
-          error={errors.password}
-        />
-        <FormField
-          id={`${formId}-confirm-password`}
-          name="confirmPassword"
-          type="password"
-          label="Confirm password"
-          autoComplete="new-password"
-          error={errors.confirmPassword}
-        />
+      <form
+        noValidate
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-4"
+      >
+        <fieldset
+          disabled={isSubmitting}
+          className="flex min-w-0 flex-col gap-4"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField
+              id={`${formId}-first-name`}
+              name="firstName"
+              label="First name"
+              placeholder="Alex"
+              autoComplete="given-name"
+              error={errors.firstName}
+            />
 
-        <Button type="submit" className="mt-1 h-10 w-full text-sm">
-          Create account
-        </Button>
+            <FormField
+              id={`${formId}-last-name`}
+              name="lastName"
+              label="Last name"
+              placeholder="Morgan"
+              autoComplete="family-name"
+              error={errors.lastName}
+            />
+          </div>
 
-        <div role="status" aria-live="polite">
-          {notice ? <p className="text-sm leading-relaxed text-muted-foreground">{notice}</p> : null}
-        </div>
+          <FormField
+            id={`${formId}-email`}
+            name="email"
+            type="email"
+            label="Email"
+            placeholder="you@example.com"
+            autoComplete="email"
+            inputMode="email"
+            spellCheck={false}
+            error={errors.email}
+          />
+
+          <PasswordField
+            id={`${formId}-password`}
+            name="password"
+            label="Password"
+            autoComplete="new-password"
+            error={errors.password}
+          />
+
+          <PasswordField
+            id={`${formId}-confirm-password`}
+            name="confirmPassword"
+            label="Re-enter password"
+            autoComplete="new-password"
+            error={errors.confirmPassword}
+          />
+
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="mt-1 h-10 w-full text-sm disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isSubmitting
+              ? 'Sending verification code...'
+              : 'Create account'}
+          </Button>
+        </fieldset>
+
+        {apiError && (
+          <p
+            role="alert"
+            className="text-sm leading-relaxed text-red-500"
+          >
+            {apiError}
+          </p>
+        )}
       </form>
     </div>
   )

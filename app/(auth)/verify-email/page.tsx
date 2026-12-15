@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 
 import { AuthShell } from '@/components/auth/auth-shell'
-import { VerifyEmailForm } from '@/components/auth/verify-email-form'
+import { VerifyEmailContainer } from '@/components/auth/verify-email-container'
+import { BackToSignup } from '@/components/auth/back-to-signup'
 
 export const metadata: Metadata = {
   title: 'Verify email | EasyBooks',
@@ -18,16 +18,12 @@ export default function VerifyEmailPage() {
       footer={
         <p>
           Entered the wrong email?{' '}
-          <Link
-            href="/signup"
-            className="font-semibold text-primary underline-offset-4 hover:underline"
-          >
-            Back to sign up
-          </Link>
+          <BackToSignup />
+
         </p>
       }
     >
-      <VerifyEmailForm email="you@example.com" />
+      <VerifyEmailContainer />
     </AuthShell>
   )
 }
