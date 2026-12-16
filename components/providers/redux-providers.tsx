@@ -2,14 +2,28 @@
 
 import { useState, type ReactNode } from 'react'
 import { Provider } from 'react-redux'
-import { makeStore, type AppStore } from '@/store/store'
+
+import { makeStore } from '@/store/store'
 
 interface ReduxProviderProps {
   children: ReactNode
 }
 
-export function ReduxProvider({ children }: ReduxProviderProps) {
-  const [store] = useState<AppStore>(makeStore)
+export function ReduxProvider({
+  children,
+}: ReduxProviderProps) {
+  const [{ store, serverState }] = useState(() => {
+    const store = makeStore()
 
-  return <Provider store={store}>{children}</Provider>
+    return {
+      store,
+      serverState: store.getState(),
+    }
+  })
+
+  return (
+    <Provider store={store} serverState={serverState}>
+      {children}
+    </Provider>
+  )
 }
