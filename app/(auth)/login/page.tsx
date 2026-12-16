@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   description:
     'Sign in to EasyBooks and continue your reading journey.',
 }
+export const instant = false
 
 export default function LoginPage() {
   return (

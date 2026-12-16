@@ -1,10 +1,14 @@
 'use client'
 
 import { useId, useState, type FormEvent } from 'react'
-import { CheckCircle2 } from 'lucide-react'
 import { z } from 'zod'
 
 import { Button } from '@/components/site/button'
+
+import { useAppSelector } from '@/store/hooks'
+import { selectAuthUser } from '@/store/features/auth/auth.slice'
+
+import type { AuthUser } from '@/store/features/auth/auth.types'
 
 const profileSchema = z.object({
   firstName: z
@@ -25,23 +29,37 @@ type ProfileErrors = Partial<
   Record<keyof ProfileValues, string>
 >
 
-const mockUser = {
-  firstName: 'Aman',
-  lastName: 'Mishra',
-  email: 'aman@example.com',
-}
-
 const inputClassName =
   'h-10 w-full rounded-md border border-line bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:bg-muted/40 disabled:text-muted-foreground'
 
 export function ProfileSettingsForm() {
+  const user = useAppSelector(selectAuthUser)
+
+  if (!user) return null
+
+  return (
+    <ProfileForm
+      key={JSON.stringify([
+        user.id,
+        user.firstName,
+        user.lastName,
+      ])}
+      user={user}
+    />
+  )
+}
+
+function ProfileForm({
+  user,
+}: {
+  user: AuthUser
+}) {
   const formId = useId()
 
-  const [savedProfile, setSavedProfile] =
-    useState<ProfileValues>({
-      firstName: mockUser.firstName,
-      lastName: mockUser.lastName,
-    })
+  const savedProfile: ProfileValues = {
+    firstName: user.firstName,
+    lastName: user.lastName ?? '',
+  }
 
   const [values, setValues] =
     useState<ProfileValues>(savedProfile)
@@ -53,14 +71,14 @@ export function ProfileSettingsForm() {
     useState<string | null>(null)
 
   const fullName = [
-    savedProfile.firstName,
-    savedProfile.lastName,
+    user.firstName,
+    user.lastName,
   ]
     .filter(Boolean)
     .join(' ')
 
   const initial =
-    savedProfile.firstName.charAt(0).toUpperCase() || 'U'
+    user.firstName.trim().charAt(0).toUpperCase() || 'U'
 
   const hasChanges =
     values.firstName !== savedProfile.firstName ||
@@ -94,6 +112,8 @@ export function ProfileSettingsForm() {
   ) {
     event.preventDefault()
 
+    if (!hasChanges) return
+
     setErrors({})
     setNotice(null)
 
@@ -113,11 +133,11 @@ export function ProfileSettingsForm() {
     }
 
     // TODO: Integrate update profile API.
-    // TODO: Update authenticated user in Redux.
+    // Update Redux only after a successful API response.
 
-    setSavedProfile(result.data)
-    setValues(result.data)
-    setNotice('Profile updated for this preview.')
+    setNotice(
+      'Profile saving is not available yet.',
+    )
   }
 
   return (
@@ -134,7 +154,7 @@ export function ProfileSettingsForm() {
           </h2>
 
           <p className="mt-0.5 break-all text-sm text-muted-foreground">
-            {mockUser.email}
+            {user.email}
           </p>
 
           <p className="mt-1 text-xs text-muted-foreground">
@@ -265,7 +285,7 @@ export function ProfileSettingsForm() {
             <input
               id={`${formId}-email`}
               type="email"
-              value={mockUser.email}
+              value={user.email}
               disabled
               className={inputClassName}
             />
@@ -279,13 +299,8 @@ export function ProfileSettingsForm() {
           {/* Feedback */}
           <div role="status" aria-live="polite">
             {notice && (
-              <div className="flex items-center gap-2 rounded-lg border border-line bg-muted/40 px-3 py-2.5 text-sm">
-                <CheckCircle2
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-primary"
-                />
-
-                <span>{notice}</span>
+              <div className="rounded-lg border border-line bg-muted/40 px-3 py-2.5 text-sm">
+                {notice}
               </div>
             )}
           </div>

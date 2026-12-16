@@ -13,11 +13,16 @@ import {
   sendRegistrationOtp,
   verifyRegistrationOtp,
   registerUser,
+  loginUser,
 } from '@/lib/api/auth.api'
+
+import { tokenManager } from '@/lib/auth/token-manager'
 
 import { useRegistration } from '@/components/providers/registration-provider'
 
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
+
+import { setAuthenticatedUser } from '@/store/features/auth/auth.slice'
 
 import {
   selectRegistrationDetails,
@@ -31,10 +36,14 @@ const OTP_LENGTH = 6
 interface VerifyEmailFormProps {
   email: string
   otpDetails: RegistrationOtpDetails
-  onRegistrationSuccess: () => void
+  onRegistrationSuccess: (isAuthenticated: boolean) => void
 }
 
-type RegistrationStage = 'idle' | 'verifying' | 'registering'
+type RegistrationStage =
+  | 'idle'
+  | 'verifying'
+  | 'registering'
+  | 'logging-in'
 
 export default function VerifyEmailForm({
   email,
@@ -61,6 +70,7 @@ export default function VerifyEmailForm({
 
   const resendInProgress = useRef(false)
   const registrationInProgress = useRef(false)
+  const registrationCompleted = useRef(false)
 
   const otpRemaining = useCountdown(
     otpDetails.sentAt,
@@ -80,6 +90,7 @@ export default function VerifyEmailForm({
     if (
       registrationInProgress.current ||
       resendInProgress.current ||
+      registrationCompleted.current ||
       isEmailVerified
     ) {
       return
@@ -95,7 +106,8 @@ export default function VerifyEmailForm({
 
     if (
       registrationInProgress.current ||
-      resendInProgress.current
+      resendInProgress.current ||
+      registrationCompleted.current
     ) {
       return
     }
@@ -151,11 +163,42 @@ export default function VerifyEmailForm({
         registrationToken: token,
       })
 
-      // Step 3: Complete registration
+      // Account has been successfully created.
+      // Registration must not be attempted again.
+      registrationCompleted.current = true
+
+      // Step 3: Automatically log in
+      setRegistrationStage('logging-in')
+
+      let isAuthenticated = false
+
+      try {
+        const loginResponse = await loginUser({
+          email: details.email,
+          password,
+        })
+
+        // Store access token in memory
+        tokenManager.setAccessToken(
+          loginResponse.accessToken,
+          loginResponse.expiresIn
+        )
+
+        // Store authenticated user in Redux
+        dispatch(setAuthenticatedUser(loginResponse.user))
+
+        isAuthenticated = true
+      } catch {
+        // Registration succeeded, but automatic login failed.
+        // Redirect to the normal login page.
+        isAuthenticated = false
+      }
+
+      // Step 4: Complete registration
       setRegistrationToken(null)
       setOtp('')
 
-      onRegistrationSuccess()
+      onRegistrationSuccess(isAuthenticated)
     } catch (error) {
       if (axios.isAxiosError<{ message?: string }>(error)) {
         setError(
@@ -175,6 +218,7 @@ export default function VerifyEmailForm({
     if (
       registrationInProgress.current ||
       resendInProgress.current ||
+      registrationCompleted.current ||
       resendRemaining > 0
     ) {
       return
@@ -228,9 +272,11 @@ export default function VerifyEmailForm({
       ? 'Verifying email...'
       : registrationStage === 'registering'
         ? 'Creating account...'
-        : isEmailVerified
-          ? 'Retry registration'
-          : 'Verify email'
+        : registrationStage === 'logging-in'
+          ? 'Signing in...'
+          : isEmailVerified
+            ? 'Retry registration'
+            : 'Verify email'
 
   return (
     <div className="flex flex-col gap-5">
@@ -310,13 +356,17 @@ export default function VerifyEmailForm({
           /* Email verified state */
           <div className="rounded-lg border border-line p-3">
             <p className="text-sm font-semibold text-foreground">
-              Email verified successfully
+              {registrationStage === 'logging-in'
+                ? 'Account created successfully'
+                : 'Email verified successfully'}
             </p>
 
             <p className="mt-1 text-xs text-muted-foreground">
-              {isSubmitting
-                ? 'Creating your EasyBooks account...'
-                : 'Retry to complete your account registration.'}
+              {registrationStage === 'logging-in'
+                ? 'Signing in to your EasyBooks account...'
+                : isSubmitting
+                  ? 'Creating your EasyBooks account...'
+                  : 'Retry to complete your account registration.'}
             </p>
           </div>
         )}
@@ -331,7 +381,7 @@ export default function VerifyEmailForm({
           </p>
         )}
 
-        {/* Verify and register */}
+        {/* Verify, register and login */}
         <Button
           type="submit"
           disabled={isSubmitDisabled}
@@ -341,30 +391,32 @@ export default function VerifyEmailForm({
         </Button>
 
         {/* Resend OTP */}
-        <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-sm">
-          <span className="text-muted-foreground">
-            {isEmailVerified
-              ? 'Need a new verification code?'
-              : "Didn't receive a code?"}
-          </span>
+        {registrationStage !== 'logging-in' && (
+          <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-sm">
+            <span className="text-muted-foreground">
+              {isEmailVerified
+                ? 'Need a new verification code?'
+                : "Didn't receive a code?"}
+            </span>
 
-          <button
-            type="button"
-            onClick={handleResendOtp}
-            disabled={
-              isSubmitting ||
-              isResending ||
-              resendRemaining > 0
-            }
-            className="cursor-pointer font-semibold text-primary underline-offset-4 transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline"
-          >
-            {isResending
-              ? 'Sending code...'
-              : resendRemaining > 0
-                ? `Resend in ${formatCountdown(resendRemaining)}`
-                : 'Resend code'}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={handleResendOtp}
+              disabled={
+                isSubmitting ||
+                isResending ||
+                resendRemaining > 0
+              }
+              className="cursor-pointer font-semibold text-primary underline-offset-4 transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline"
+            >
+              {isResending
+                ? 'Sending code...'
+                : resendRemaining > 0
+                  ? `Resend in ${formatCountdown(resendRemaining)}`
+                  : 'Resend code'}
+            </button>
+          </div>
+        )}
 
         {/* Feedback */}
         <div role="status" aria-live="polite">

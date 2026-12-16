@@ -1,72 +1,158 @@
 'use client'
 
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
+import axios from 'axios'
+import { z } from 'zod'
+
 import { FormField, PasswordField } from '@/components/auth/form-field'
 import { Button } from '@/components/site/button'
-import { accountsUnavailableMessage } from '@/lib/site'
-import { isValidEmail } from '@/lib/validation'
 
-type LoginErrors = Partial<Record<'email' | 'password', string>>
+
+import { loginUser } from '@/lib/api/auth.api'
+import { tokenManager } from '@/lib/auth/token-manager'
+
+import { useAppDispatch } from '@/store/hooks'
+import { setAuthenticatedUser } from '@/store/features/auth/auth.slice'
+import { LoginErrors, loginSchema } from '@/lib/validations/auth.schema'
 
 export function LoginForm() {
   const formId = useId()
+  const router = useRouter()
+  const dispatch = useAppDispatch()
+
   const [errors, setErrors] = useState<LoginErrors>({})
-  const [notice, setNotice] = useState<string | null>(null)
+  const [apiError, setApiError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const loginInProgress = useRef(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const email = String(formData.get('email') ?? '').trim()
-    const password = String(formData.get('password') ?? '')
 
-    const nextErrors: LoginErrors = {}
-    if (!email) {
-      nextErrors.email = 'Enter your email address.'
-    } else if (!isValidEmail(email)) {
-      nextErrors.email = 'Enter an email address like name@example.com.'
+    if (loginInProgress.current) return
+
+    const form = event.currentTarget
+    const formData = new FormData(form)
+
+    setApiError(null)
+
+    const result = loginSchema.safeParse(
+      Object.fromEntries(formData)
+    )
+
+    if (!result.success) {
+      const { fieldErrors } = z.flattenError(result.error)
+
+      const nextErrors: LoginErrors = {
+        email: fieldErrors.email?.[0],
+        password: fieldErrors.password?.[0],
+      }
+
+      setErrors(nextErrors)
+
+      const firstInvalidField = Object.keys(fieldErrors)[0]
+
+      if (firstInvalidField) {
+        const field = form.elements.namedItem(firstInvalidField)
+
+        if (field instanceof HTMLInputElement) {
+          field.focus()
+        }
+      }
+
+      return
     }
-    if (!password) {
-      nextErrors.password = 'Enter your password.'
-    }
 
-    setErrors(nextErrors)
-    setNotice(Object.keys(nextErrors).length === 0 ? accountsUnavailableMessage : null)
+    setErrors({})
+    setIsSubmitting(true)
+    loginInProgress.current = true
 
-    const firstInvalidField = Object.keys(nextErrors)[0]
-    if (firstInvalidField) {
-      const field = event.currentTarget.elements.namedItem(firstInvalidField)
-      if (field instanceof HTMLInputElement) field.focus()
+    try {
+      // Step 1: Authenticate user
+      const response = await loginUser({
+        email: result.data.email,
+        password: result.data.password,
+      })
+
+      // Step 2: Store access token in memory
+      tokenManager.setAccessToken(
+        response.accessToken,
+        response.expiresIn
+      )
+
+      // Step 3: Store authenticated user in Redux
+      dispatch(setAuthenticatedUser(response.user))
+
+      // Step 4: Reset login form
+      form.reset()
+      setErrors({})
+      setApiError(null)
+
+      // Step 5: Redirect to homepage
+      router.replace('/')
+    } catch (error) {
+      if (axios.isAxiosError<{ message?: string }>(error)) {
+        setApiError(
+          error.response?.data?.message ||
+            'Unable to sign in. Please try again.'
+        )
+      } else {
+        setApiError('Something went wrong. Please try again.')
+      }
+    } finally {
+      loginInProgress.current = false
+      setIsSubmitting(false)
     }
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <FormField
-        id={`${formId}-email`}
-        name="email"
-        type="email"
-        label="Email"
-        placeholder="you@example.com"
-        autoComplete="email"
-        inputMode="email"
-        spellCheck={false}
-        error={errors.email}
-      />
-      <PasswordField
-        id={`${formId}-password`}
-        name="password"
-        label="Password"
-        autoComplete="current-password"
-        error={errors.password}
-      />
+    <form
+      noValidate
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-4"
+    >
+      <fieldset
+        disabled={isSubmitting}
+        className="flex min-w-0 flex-col gap-4"
+      >
+        <FormField
+          id={`${formId}-email`}
+          name="email"
+          type="email"
+          label="Email"
+          placeholder="you@example.com"
+          autoComplete="email"
+          inputMode="email"
+          spellCheck={false}
+          error={errors.email}
+        />
 
-      <Button type="submit" className="mt-1 h-10 w-full text-sm">
-        Sign in
-      </Button>
+        <PasswordField
+          id={`${formId}-password`}
+          name="password"
+          label="Password"
+          autoComplete="current-password"
+          error={errors.password}
+        />
 
-      <div role="status" aria-live="polite">
-        {notice ? <p className="text-sm leading-relaxed text-muted-foreground">{notice}</p> : null}
-      </div>
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          className="mt-1 h-10 w-full text-sm disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isSubmitting ? 'Signing in...' : 'Sign in'}
+        </Button>
+      </fieldset>
+
+      {apiError && (
+        <p
+          role="alert"
+          className="text-sm leading-relaxed text-red-500"
+        >
+          {apiError}
+        </p>
+      )}
     </form>
   )
 }

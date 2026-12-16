@@ -1,9 +1,9 @@
-import axios from 'axios'
+import { publicApi,privateApi } from '@/lib/api/axios'
+import type { AuthUser } from '@/store/features/auth/auth.types'
 
-const AUTH_API_URL =
-  `http://localhost:8080/api/v1/auth`
-
-// Send OTP
+// ======================================================
+// Registration OTP
+// ======================================================
 
 export interface SendRegistrationOtpRequest {
   email: string
@@ -16,17 +16,20 @@ export interface SendRegistrationOtpResponse {
 }
 
 export async function sendRegistrationOtp(
-  payload: SendRegistrationOtpRequest
+  payload: SendRegistrationOtpRequest,
 ): Promise<SendRegistrationOtpResponse> {
-  const response = await axios.post<SendRegistrationOtpResponse>(
-    `${AUTH_API_URL}/register/send-otp`,
-    payload
-  )
+  const response =
+    await publicApi.post<SendRegistrationOtpResponse>(
+      '/auth/register/send-otp',
+      payload,
+    )
 
   return response.data
 }
 
-// Verify OTP
+// ======================================================
+// Verify registration OTP
+// ======================================================
 
 export interface VerifyRegistrationOtpRequest {
   email: string
@@ -40,17 +43,20 @@ export interface VerifyRegistrationOtpResponse {
 }
 
 export async function verifyRegistrationOtp(
-  payload: VerifyRegistrationOtpRequest
+  payload: VerifyRegistrationOtpRequest,
 ): Promise<VerifyRegistrationOtpResponse> {
-  const response = await axios.post<VerifyRegistrationOtpResponse>(
-    `${AUTH_API_URL}/register/verify-otp`,
-    payload
-  )
+  const response =
+    await publicApi.post<VerifyRegistrationOtpResponse>(
+      '/auth/register/verify-otp',
+      payload,
+    )
 
   return response.data
 }
 
-// Register User
+// ======================================================
+// Register
+// ======================================================
 
 export interface RegisterRequest {
   firstName: string
@@ -69,11 +75,66 @@ export interface RegisterResponse {
 }
 
 export async function registerUser(
-  payload: RegisterRequest
+  payload: RegisterRequest,
 ): Promise<RegisterResponse> {
-  const response = await axios.post<RegisterResponse>(
-    `${AUTH_API_URL}/register`,
-    payload
+  const response = await publicApi.post<RegisterResponse>(
+    '/auth/register',
+    payload,
+  )
+
+  return response.data
+}
+
+// ======================================================
+// Login
+// ======================================================
+
+export interface LoginRequest {
+  email: string
+  password: string
+}
+
+export interface AuthResponse {
+  accessToken: string
+  tokenType: 'Bearer'
+  expiresIn: number
+  user: AuthUser
+}
+
+export async function loginUser(
+  payload: LoginRequest,
+): Promise<AuthResponse> {
+  const response = await publicApi.post<AuthResponse>(
+    '/auth/login',
+    payload,
+  )
+
+  return response.data
+}
+
+// ======================================================
+// Refresh session
+// ======================================================
+
+export async function refreshSession(): Promise<AuthResponse> {
+  const response = await publicApi.post<AuthResponse>(
+    '/auth/refresh',
+  )
+
+  return response.data
+}
+
+// ======================================================
+// Logout
+// ======================================================
+
+export async function logoutUser(): Promise<void> {
+  await publicApi.post('/auth/logout')
+}
+
+export async function getCurrentUser(): Promise<AuthUser> {
+  const response = await privateApi.get<AuthUser>(
+    '/auth/me',
   )
 
   return response.data

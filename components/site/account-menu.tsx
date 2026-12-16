@@ -2,20 +2,25 @@
 
 import Link from 'next/link'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { ChevronDown, LogOut, Settings } from 'lucide-react'
+import {
+  ChevronDown,
+  LoaderCircle,
+  LogOut,
+  Settings,
+} from 'lucide-react'
+
+import type { AuthUser } from '@/store/features/auth/auth.types'
 
 interface AccountMenuProps {
-  user: {
-    firstName: string
-    lastName?: string | null
-    email: string
-  }
-  onLogout: () => void
+  user: Pick<AuthUser, 'firstName' | 'lastName' | 'email'>
+  onLogout: () => Promise<void>
+  isLoggingOut: boolean
 }
 
 export function AccountMenu({
   user,
   onLogout,
+  isLoggingOut,
 }: AccountMenuProps) {
   const fullName = [user.firstName, user.lastName]
     .filter(Boolean)
@@ -30,6 +35,7 @@ export function AccountMenu({
         <button
           type="button"
           aria-label="Open account menu"
+          aria-busy={isLoggingOut}
           className="group inline-flex cursor-pointer items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
         >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground transition-opacity group-hover:opacity-90">
@@ -57,11 +63,17 @@ export function AccountMenu({
             </span>
 
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">
+              <p
+                title={fullName}
+                className="truncate text-sm font-semibold"
+              >
                 {fullName}
               </p>
 
-              <p className="mt-0.5 truncate text-xs font-normal text-muted-foreground">
+              <p
+                title={user.email}
+                className="mt-0.5 truncate text-xs font-normal text-muted-foreground"
+              >
                 {user.email}
               </p>
             </div>
@@ -70,10 +82,13 @@ export function AccountMenu({
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
 
           {/* Settings */}
-          <DropdownMenu.Item asChild>
+          <DropdownMenu.Item
+            asChild
+            disabled={isLoggingOut}
+          >
             <Link
               href="/settings"
-              className="flex cursor-pointer select-none items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium outline-none transition-colors data-[highlighted]:bg-accent"
+              className="flex cursor-pointer select-none items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium outline-none transition-colors data-[highlighted]:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
             >
               <Settings
                 aria-hidden="true"
@@ -87,16 +102,31 @@ export function AccountMenu({
 
           {/* Logout */}
           <DropdownMenu.Item
-            onSelect={onLogout}
-            className="flex cursor-pointer select-none items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-destructive outline-none transition-colors data-[highlighted]:bg-destructive/10"
-          >
-            <LogOut
-              aria-hidden="true"
-              className="size-4"
-              strokeWidth={1.8}
-            />
+            disabled={isLoggingOut}
+            onSelect={(event) => {
+              event.preventDefault()
 
-            Logout
+              if (!isLoggingOut) {
+                void onLogout()
+              }
+            }}
+            className="flex cursor-pointer select-none items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-destructive outline-none transition-colors data-[highlighted]:bg-destructive/10 data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+          >
+            {isLoggingOut ? (
+              <LoaderCircle
+                aria-hidden="true"
+                className="size-4 animate-spin"
+                strokeWidth={1.8}
+              />
+            ) : (
+              <LogOut
+                aria-hidden="true"
+                className="size-4"
+                strokeWidth={1.8}
+              />
+            )}
+
+            {isLoggingOut ? 'Signing out...' : 'Logout'}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

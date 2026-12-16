@@ -1,11 +1,13 @@
-import { Analytics } from '@vercel/analytics/next'
+import { Suspense, type ReactNode } from 'react'
 import type { Metadata, Viewport } from 'next'
 import { Roboto } from 'next/font/google'
-import './globals.css'
-import { ReduxProvider } from '@/components/providers/redux-providers'
-import { RegistrationProvider } from '@/components/providers/registration-provider'
-import { Suspense } from 'react'
+import { Analytics } from '@vercel/analytics/next'
 
+import { ReduxProvider } from '@/components/providers/redux-providers'
+import { AuthProvider } from '@/components/providers/auth-provider'
+import { RegistrationProvider } from '@/components/providers/registration-provider'
+
+import './globals.css'
 
 const roboto = Roboto({
   subsets: ['latin'],
@@ -14,10 +16,13 @@ const roboto = Roboto({
 })
 
 export const metadata: Metadata = {
-  title: 'Easy Books | New and used books across India',
+  title: {
+    default: 'EasyBooks | Discover, Read and Explore',
+    template: '%s | EasyBooks',
+  },
   description:
-    'Shop new releases and carefully graded used books, delivered across India. Pay with UPI, cards or cash on delivery. Free delivery on orders over ₹499.',
-  generator: 'v0.app',
+    'Discover your next favourite book, explore new genres and build your personal library with EasyBooks.',
+  applicationName: 'EasyBooks',
   icons: {
     icon: [
       {
@@ -41,20 +46,27 @@ export const viewport: Viewport = {
 export default function RootLayout({
   children,
 }: Readonly<{
-  children: React.ReactNode
+  children: ReactNode
 }>) {
   return (
-    <html lang="en" className={`${roboto.variable} bg-background`}>
+    <html
+      lang="en"
+      className={`${roboto.variable} bg-background`}
+    >
       <body className="font-sans antialiased">
         <Suspense fallback={null}>
-        <ReduxProvider>
-          <RegistrationProvider>
-            {children}
-          </RegistrationProvider>
-
-        </ReduxProvider>
+          <ReduxProvider>
+            <AuthProvider>
+              <RegistrationProvider>
+                {children}
+              </RegistrationProvider>
+            </AuthProvider>
+          </ReduxProvider>
         </Suspense>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+
+        {process.env.NODE_ENV === 'production' && (
+          <Analytics />
+        )}
       </body>
     </html>
   )

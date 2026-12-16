@@ -15,6 +15,8 @@ import {
   clearRegistrationDetails,
 } from '@/store/features/registration/registration.slice'
 
+type RegistrationRedirect = '/' | '/login'
+
 export function VerifyEmailContainer() {
   const router = useRouter()
   const dispatch = useAppDispatch()
@@ -24,33 +26,37 @@ export function VerifyEmailContainer() {
 
   const { password, clearPassword } = useRegistration()
 
-  const [isRegistrationComplete, setIsRegistrationComplete] =
-    useState(false)
+  const [redirectTo, setRedirectTo] =
+    useState<RegistrationRedirect | null>(null)
 
   const hasRegistrationSession = Boolean(
     details && otpDetails && password
   )
 
   useEffect(() => {
-    if (isRegistrationComplete) {
-      router.replace('/login')
+    // Registration has been completed.
+    if (redirectTo) {
+      router.replace(redirectTo)
       return
     }
 
+    // Prevent direct access without a registration session.
     if (!hasRegistrationSession) {
       router.replace('/signup')
     }
-  }, [hasRegistrationSession, isRegistrationComplete, router])
+  }, [hasRegistrationSession, redirectTo, router])
 
-  function handleRegistrationSuccess() {
-    setIsRegistrationComplete(true)
+  function handleRegistrationSuccess(isAuthenticated: boolean) {
+    // Decide where the user should go.
+    setRedirectTo(isAuthenticated ? '/' : '/login')
 
+    // Clear temporary registration data.
     dispatch(clearRegistrationDetails())
     clearPassword()
   }
 
   if (
-    isRegistrationComplete ||
+    redirectTo ||
     !details ||
     !otpDetails ||
     !hasRegistrationSession

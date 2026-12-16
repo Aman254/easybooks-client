@@ -10,6 +10,8 @@ export const metadata: Metadata = {
     'Manage your EasyBooks account and personal information.',
 }
 
+export const instant = false
+
 export default function SettingsPage() {
   return (
     <main
