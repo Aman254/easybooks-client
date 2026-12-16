@@ -2,19 +2,23 @@
 
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import axios from 'axios'
 import { z } from 'zod'
 
 import { FormField, PasswordField } from '@/components/auth/form-field'
 import { Button } from '@/components/site/button'
 
-
 import { loginUser } from '@/lib/api/auth.api'
 import { tokenManager } from '@/lib/auth/token-manager'
 
 import { useAppDispatch } from '@/store/hooks'
 import { setAuthenticatedUser } from '@/store/features/auth/auth.slice'
-import { LoginErrors, loginSchema } from '@/lib/validations/auth.schema'
+
+import {
+  type LoginErrors,
+  loginSchema,
+} from '@/lib/validations/auth.schema'
 
 export function LoginForm() {
   const formId = useId()
@@ -69,27 +73,22 @@ export function LoginForm() {
     loginInProgress.current = true
 
     try {
-      // Step 1: Authenticate user
       const response = await loginUser({
         email: result.data.email,
         password: result.data.password,
       })
 
-      // Step 2: Store access token in memory
       tokenManager.setAccessToken(
         response.accessToken,
         response.expiresIn
       )
 
-      // Step 3: Store authenticated user in Redux
       dispatch(setAuthenticatedUser(response.user))
 
-      // Step 4: Reset login form
       form.reset()
       setErrors({})
       setApiError(null)
 
-      // Step 5: Redirect to homepage
       router.replace('/')
     } catch (error) {
       if (axios.isAxiosError<{ message?: string }>(error)) {
@@ -128,13 +127,30 @@ export function LoginForm() {
           error={errors.email}
         />
 
-        <PasswordField
-          id={`${formId}-password`}
-          name="password"
-          label="Password"
-          autoComplete="current-password"
-          error={errors.password}
-        />
+        <div className="flex flex-col gap-2">
+          <PasswordField
+            id={`${formId}-password`}
+            name="password"
+            label="Password"
+            autoComplete="current-password"
+            error={errors.password}
+          />
+
+          <div className="flex justify-end">
+            {isSubmitting ? (
+              <span className="text-xs font-medium text-muted-foreground">
+                Forgot password?
+              </span>
+            ) : (
+              <Link
+                href="/reset-password"
+                className="text-xs font-medium text-primary underline-offset-4 transition-colors hover:underline"
+              >
+                Forgot password?
+              </Link>
+            )}
+          </div>
+        </div>
 
         <Button
           type="submit"

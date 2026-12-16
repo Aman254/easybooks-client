@@ -1,135 +1,347 @@
 'use client'
 
-import { useId, useState, type FormEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
 
+import axios from 'axios'
+
+import { FormField } from '@/components/auth/form-field'
 import { Button } from '@/components/site/button'
-import { VerificationCodeInput } from '@/components/auth/otp-input'
 
-const OTP_LENGTH = 6
+import {
+  forgotPassword,
+  verifyPasswordResetOtp,
+  type ForgotPasswordResponse,
+  type VerifyPasswordResetOtpResponse,
+} from '@/lib/api/auth.api'
+
+import { passwordResetOtpSchema } from '@/features/auth/auth.schema'
 
 interface VerifyResetOtpFormProps {
   email: string
+  expiresAt: number
+  resendAvailableAt: number
+
+  onSuccess: (
+    response: VerifyPasswordResetOtpResponse,
+  ) => void
+
+  onResend: (
+    response: ForgotPasswordResponse,
+  ) => void
+
+  onBack: () => void
 }
+
+type SubmissionStatus =
+  | 'idle'
+  | 'verifying'
+  | 'resending'
 
 export function VerifyResetOtpForm({
   email,
+  expiresAt,
+  resendAvailableAt,
+  onSuccess,
+  onResend,
+  onBack,
 }: VerifyResetOtpFormProps) {
   const formId = useId()
 
   const [otp, setOtp] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [now, setNow] = useState(() => Date.now())
 
-  function handleOtpChange(value: string) {
-    setOtp(value)
-    setError(null)
-    setNotice(null)
+  const [error, setError] =
+    useState<string | null>(null)
+
+  const [apiError, setApiError] =
+    useState<string | null>(null)
+
+  const [notice, setNotice] =
+    useState<string | null>(null)
+
+  const [status, setStatus] =
+    useState<SubmissionStatus>('idle')
+
+  const submittingRef = useRef(false)
+
+  const isSubmitting = status !== 'idle'
+
+  const expiresIn = Math.max(
+    0,
+    Math.ceil((expiresAt - now) / 1000),
+  )
+
+  const resendIn = Math.max(
+    0,
+    Math.ceil((resendAvailableAt - now) / 1000),
+  )
+
+  const isExpired = expiresIn === 0
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setNow(Date.now())
+    }, 1000)
+
+    return () => window.clearInterval(interval)
+  }, [])
+
+  function formatTime(seconds: number) {
+    const minutes = Math.floor(seconds / 60)
+    const remainingSeconds = seconds % 60
+
+    return `${minutes}:${String(
+      remainingSeconds,
+    ).padStart(2, '0')}`
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault()
 
-    if (!/^\d{6}$/.test(otp)) {
-      setError('Enter a valid 6-digit verification code.')
+    if (submittingRef.current) return
+
+    setError(null)
+    setApiError(null)
+    setNotice(null)
+
+    if (Date.now() >= expiresAt) {
+      setApiError(
+        'Your verification code has expired. Request a new code.',
+      )
+
       return
     }
 
-    setError(null)
+    const result = passwordResetOtpSchema.safeParse({
+      otp,
+    })
 
-    // TODO: Verify password recovery OTP.
-    // TODO: Store password reset token in memory.
-    // TODO: Navigate to /reset-password.
+    if (!result.success) {
+      setError(result.error.issues[0]?.message)
+      return
+    }
 
-    setNotice('Password recovery verification is not connected yet.')
+    submittingRef.current = true
+    setStatus('verifying')
+
+    try {
+      const response = await verifyPasswordResetOtp({
+        email,
+        otp: result.data.otp,
+      })
+
+      setOtp('')
+      onSuccess(response)
+    } catch (error) {
+      if (
+        axios.isAxiosError<{ message?: string }>(
+          error,
+        )
+      ) {
+        setApiError(
+          error.response?.data?.message ||
+            'Unable to verify the code.',
+        )
+      } else {
+        setApiError(
+          'Something went wrong. Please try again.',
+        )
+      }
+    } finally {
+      submittingRef.current = false
+      setStatus('idle')
+    }
   }
 
-  function handleResendOtp() {
-    setOtp('')
+  async function handleResend() {
+    if (
+      submittingRef.current ||
+      Date.now() < resendAvailableAt
+    ) {
+      return
+    }
+
+    submittingRef.current = true
+    setStatus('resending')
+
     setError(null)
+    setApiError(null)
+    setNotice(null)
 
-    // TODO: Resend password recovery OTP.
+    try {
+      const response = await forgotPassword({
+        email,
+      })
 
-    setNotice('Resend code is not connected yet.')
+      setOtp('')
+      setNow(Date.now())
+
+      onResend(response)
+
+      setNotice(
+        'If your account exists, a new verification code has been sent.',
+      )
+    } catch (error) {
+      if (
+        axios.isAxiosError<{ message?: string }>(
+          error,
+        )
+      ) {
+        setApiError(
+          error.response?.data?.message ||
+            'Unable to resend verification code.',
+        )
+      } else {
+        setApiError(
+          'Something went wrong. Please try again.',
+        )
+      }
+    } finally {
+      submittingRef.current = false
+      setStatus('idle')
+    }
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <p className="text-xs font-medium text-muted-foreground">
-          Verification code sent to
+    <form
+      noValidate
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-4"
+    >
+      <div className="rounded-xl border border-line bg-muted/40 px-4 py-3">
+        <p className="text-xs text-muted-foreground">
+          Email address
         </p>
 
-        <p className="break-all text-sm font-semibold text-foreground">
+        <p className="mt-1 break-all text-sm font-semibold">
           {email}
         </p>
+
+        <button
+          type="button"
+          disabled={isSubmitting}
+          onClick={onBack}
+          className="mt-2 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+        >
+          Change email
+        </button>
       </div>
 
-      <form
-        noValidate
-        onSubmit={handleSubmit}
-        className="flex flex-col gap-4"
+      <fieldset
+        disabled={isSubmitting || isExpired}
+        className="flex min-w-0 flex-col gap-4"
       >
         <div className="flex flex-col gap-2">
           <label
             htmlFor={`${formId}-otp`}
-            className="text-sm font-medium text-foreground"
+            className="text-sm font-semibold"
           >
             Verification code
           </label>
 
-          <VerificationCodeInput
+          <input
             id={`${formId}-otp`}
+            name="otp"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={8}
+            placeholder="Enter verification code"
             value={otp}
-            onChange={handleOtpChange}
-            length={OTP_LENGTH}
-            error={error ?? undefined}
+            aria-invalid={Boolean(error)}
+            aria-describedby={
+              error ? `${formId}-otp-error` : undefined
+            }
+            onChange={(event) => {
+              setOtp(
+                event.target.value
+                  .replace(/\D/g, '')
+                  .slice(0, 8),
+              )
+
+              setError(null)
+              setApiError(null)
+            }}
+            className="h-12 w-full rounded-xl border border-line bg-background px-4 text-center text-lg font-semibold tracking-widest outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
 
-          {error ? (
+          {error && (
             <p
               id={`${formId}-otp-error`}
-              role="alert"
-              className="text-xs text-red-500"
+              className="text-xs text-destructive"
             >
               {error}
-            </p>
-          ) : (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Enter the {OTP_LENGTH}-digit code from your email.
             </p>
           )}
         </div>
 
         <Button
           type="submit"
-          disabled={otp.length !== OTP_LENGTH}
+          disabled={
+            isSubmitting ||
+            isExpired ||
+            otp.length < 6
+          }
           className="mt-1 h-10 w-full text-sm"
         >
-          Verify code
+          {status === 'verifying'
+            ? 'Verifying...'
+            : 'Verify code'}
         </Button>
+      </fieldset>
 
-        <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-sm">
-          <span className="text-muted-foreground">
-            Didn&apos;t receive a code?
-          </span>
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span
+          className={
+            isExpired
+              ? 'text-destructive'
+              : 'text-muted-foreground'
+          }
+        >
+          {isExpired
+            ? 'Code expired'
+            : `Expires in ${formatTime(expiresIn)}`}
+        </span>
 
-          <button
-            type="button"
-            onClick={handleResendOtp}
-            className="cursor-pointer font-semibold text-primary underline-offset-4 hover:underline"
-          >
-            Resend code
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={isSubmitting || resendIn > 0}
+          onClick={handleResend}
+          className="font-semibold text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+        >
+          {status === 'resending'
+            ? 'Sending...'
+            : resendIn > 0
+              ? `Resend in ${formatTime(resendIn)}`
+              : 'Resend code'}
+        </button>
+      </div>
 
-        <div role="status" aria-live="polite">
-          {notice && (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {notice}
-            </p>
-          )}
-        </div>
-      </form>
-    </div>
+      {notice && (
+        <p
+          role="status"
+          className="text-sm text-muted-foreground"
+        >
+          {notice}
+        </p>
+      )}
+
+      {apiError && (
+        <p
+          role="alert"
+          className="text-sm text-destructive"
+        >
+          {apiError}
+        </p>
+      )}
+    </form>
   )
 }

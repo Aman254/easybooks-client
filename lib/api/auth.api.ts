@@ -139,3 +139,69 @@ export async function getCurrentUser(): Promise<AuthUser> {
 
   return response.data
 }
+
+// Forgot password
+
+export interface ForgotPasswordRequest {
+  email: string
+}
+
+export interface ForgotPasswordResponse {
+  message: string
+  expiresIn: number
+  resendAfter: number
+}
+
+export async function forgotPassword(
+  payload: ForgotPasswordRequest,
+): Promise<ForgotPasswordResponse> {
+  const response =
+    await publicApi.post<ForgotPasswordResponse>(
+      '/auth/forgot-password',
+      payload,
+    )
+
+  return response.data
+}
+
+// Verify password reset OTP
+
+export interface VerifyPasswordResetOtpRequest {
+  email: string
+  otp: string
+}
+
+export interface VerifyPasswordResetOtpResponse {
+  message: string
+  passwordResetToken: string
+  expiresIn: number
+}
+
+export async function verifyPasswordResetOtp(
+  payload: VerifyPasswordResetOtpRequest,
+): Promise<VerifyPasswordResetOtpResponse> {
+  const response =
+    await publicApi.post<VerifyPasswordResetOtpResponse>(
+      '/auth/forgot-password/verify-otp',
+      payload,
+    )
+
+  return response.data
+}
+
+// Reset password
+
+export interface ResetPasswordRequest {
+  email: string
+  passwordResetToken: string
+  newPassword: string
+}
+
+export async function resetPassword(
+  payload: ResetPasswordRequest,
+): Promise<void> {
+  await publicApi.post(
+    '/auth/reset-password',
+    payload,
+  )
+}
