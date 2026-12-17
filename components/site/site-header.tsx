@@ -1,66 +1,55 @@
-'use client'
+"use client";
 
-import { useRef, useState } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { Menu } from 'lucide-react'
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
 
-import { buttonStyles } from '@/components/site/button'
-import { SiteLogo } from '@/components/site/site-logo'
-import { AccountMenu } from '@/components/site/account-menu'
+import { buttonStyles } from "@/components/site/button";
+import { SiteLogo } from "@/components/site/site-logo";
+import { AccountMenu } from "@/components/site/account-menu";
 
-import { siteNavigation } from '@/lib/site'
-import { sessionManager } from '@/lib/auth/session-manager'
-
-import {
-  useAppSelector,
-  useAppStore,
-} from '@/store/hooks'
+import { sessionManager } from "@/lib/auth/session-manager";
+import { useAppSelector, useAppStore } from "@/store/hooks";
 
 import {
   selectAuthUser,
   selectAuthStatus,
-} from '@/store/features/auth/auth.slice'
+} from "@/store/features/auth/auth.slice";
 
 export function SiteHeader() {
-  const router = useRouter()
-  const store = useAppStore()
+  const router = useRouter();
+  const store = useAppStore();
 
-  const user = useAppSelector(selectAuthUser)
-  const authStatus = useAppSelector(selectAuthStatus)
+  const user = useAppSelector(selectAuthUser);
+  const authStatus = useAppSelector(selectAuthStatus);
 
-  const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
-  const [logoutError, setLogoutError] =
-    useState<string | null>(null)
+  const logoutInProgress = useRef(false);
 
-  const logoutInProgress = useRef(false)
+  const isLoggedIn = authStatus === "authenticated" && user !== null;
 
-  const isLoggedIn =
-    authStatus === 'authenticated' && user !== null
-
-  const isInitializing =
-    authStatus === 'initializing'
+  const isInitializing = authStatus === "initializing";
 
   async function handleLogout() {
-    if (logoutInProgress.current) return
+    if (logoutInProgress.current) return;
 
-    logoutInProgress.current = true
+    logoutInProgress.current = true;
 
-    setIsLoggingOut(true)
-    setLogoutError(null)
+    setIsLoggingOut(true);
+    setLogoutError(null);
 
     try {
-      await sessionManager.logout(store)
+      await sessionManager.logout(store);
 
-      router.replace('/')
+      router.replace("/");
     } catch {
-      setLogoutError(
-        'Unable to sign out. Please try again.',
-      )
+      setLogoutError("Unable to sign out. Please try again.");
     } finally {
-      logoutInProgress.current = false
-      setIsLoggingOut(false)
+      logoutInProgress.current = false;
+      setIsLoggingOut(false);
     }
   }
 
@@ -74,31 +63,29 @@ export function SiteHeader() {
         Skip to content
       </a>
 
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-6 sm:px-6 md:border-x md:border-line lg:px-8">
-        {/* Logo */}
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 md:border-x md:border-line lg:px-8">
+        {/* Original logo */}
         <SiteLogo />
 
-        {/* Desktop navigation */}
-        <nav
-          aria-label="Main"
-          className="hidden md:block"
-        >
-          <ul className="flex items-center gap-6">
-            {siteNavigation.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        {/* Header actions */}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+          {/* Sell a book */}
+          <Link
+            href="/sell"
+            aria-label="Sell a book"
+            className="inline-flex size-9 items-center justify-center gap-1.5 rounded-lg border border-accent bg-accent text-xs font-bold text-accent-foreground transition-colors hover:bg-accent/80 sm:w-auto sm:px-4"
+          >
+            <Plus className="size-4" strokeWidth={2.5} />
 
-        {/* Account and mobile navigation */}
-        <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden sm:inline">Sell a book</span>
+          </Link>
+
+          {/* Separator */}
+          <div
+            aria-hidden="true"
+            className="hidden h-6 w-px bg-line sm:block"
+          />
+
           {/* Authentication state */}
           {isInitializing ? (
             <div
@@ -113,69 +100,16 @@ export function SiteHeader() {
               isLoggingOut={isLoggingOut}
             />
           ) : (
-            <>
-              <Link
-                href="/login"
-                className={buttonStyles({
-                  variant: 'ghost',
-                  className: 'hidden h-9 sm:inline-flex',
-                })}
-              >
-                Sign in
-              </Link>
-
-              <Link
-                href="/signup"
-                className={buttonStyles({
-                  className: 'h-9 whitespace-nowrap',
-                })}
-              >
-                Create account
-              </Link>
-            </>
+            <Link
+              href="/login"
+              className={buttonStyles({
+                variant: "secondary",
+                className: "h-9 px-4 text-xs",
+              })}
+            >
+              Sign in
+            </Link>
           )}
-
-          {/* Mobile navigation */}
-          <details className="relative md:hidden">
-            <summary
-              aria-label="Open menu"
-              className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border border-ink bg-card transition-colors hover:bg-accent [&::-webkit-details-marker]:hidden"
-            >
-              <Menu
-                aria-hidden="true"
-                className="size-4"
-              />
-            </summary>
-
-            <nav
-              aria-label="Mobile"
-              className="absolute top-11 right-0 z-50 w-56 rounded-2xl border border-line bg-card p-2 shadow-[0_12px_32px_-12px_rgba(20,22,58,0.25)]"
-            >
-              <ul className="flex flex-col">
-                {siteNavigation.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      className="block rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-accent"
-                    >
-                      {item.label}
-                    </Link>
-                  </li>
-                ))}
-
-                {authStatus === 'unauthenticated' && (
-                  <li className="mt-1 border-t border-line pt-1">
-                    <Link
-                      href="/login"
-                      className="block rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-accent"
-                    >
-                      Sign in
-                    </Link>
-                  </li>
-                )}
-              </ul>
-            </nav>
-          </details>
         </div>
       </div>
 
@@ -189,5 +123,5 @@ export function SiteHeader() {
         </div>
       )}
     </header>
-  )
+  );
 }

@@ -1,27 +1,36 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 
 @theme inline {
   --font-sans: var(--font-roboto), ui-sans-serif, system-ui, sans-serif;
+
   --color-ink: var(--ink);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-line: var(--line);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
+
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
+
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
+
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
+
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -32,27 +41,47 @@
 }
 
 :root {
-  color-scheme: light;
-  --background: #f5f7fc;
+  color-scheme: only light;
+
+  /* Base */
+  --background: #ffffff;
   --foreground: #14163a;
   --ink: #14163a;
+
+  /* Cards */
   --card: #ffffff;
   --card-foreground: #14163a;
+
+  /* Popovers */
   --popover: #ffffff;
   --popover-foreground: #14163a;
+
+  /* Brand — Blue */
   --primary: #2f6bff;
   --primary-foreground: #ffffff;
-  --secondary: #eceffa;
-  --secondary-foreground: #14163a;
-  --muted: #eceffa;
-  --muted-foreground: #4f5674;
+
+  /* Brand — Yellow */
   --accent: #ffd23f;
   --accent-foreground: #14163a;
-  --destructive: #d93025;
-  --border: #dde2f0;
-  --line: #d3d9e8;
-  --input: #aeb6cc;
+
+  /* Secondary surfaces */
+  --secondary: #f7f8fc;
+  --secondary-foreground: #14163a;
+
+  /* Muted surfaces and text */
+  --muted: #f5f6fa;
+  --muted-foreground: #64748b;
+
+  /* Borders and structural lines */
+  --border: #e5e7eb;
+  --line: #e2e5ec;
+  --input: #d1d5db;
+
+  /* Focus and feedback */
   --ring: #2f6bff;
+  --destructive: #d93025;
+
+  /* Border radius */
   --radius: 0.75rem;
 }
 
@@ -66,7 +95,17 @@
   * {
     @apply border-border outline-ring/50;
   }
+
+  html {
+    @apply bg-background;
+  }
+
   body {
-    @apply bg-background text-foreground;
+    @apply min-h-dvh bg-background font-sans text-foreground antialiased;
+  }
+
+  ::selection {
+    background-color: #ffd23f;
+    color: #14163a;
   }
 }

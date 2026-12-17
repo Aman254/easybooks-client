@@ -1,47 +1,34 @@
-import Image from 'next/image'
-import { cn } from '@/lib/utils'
-import { Book, CoverTone } from '@/lib/books';
+import { BookOpen } from "lucide-react";
+import { useState } from "react";
 
-const toneClasses: Record<CoverTone, string> = {
-  primary: 'bg-primary text-primary-foreground',
-  accent: 'bg-accent text-ink',
-  ink: 'bg-ink text-background',
-  paper: 'bg-card text-ink',
-}
-
-export function BookCover({ book, className }: { book: Book; className?: string }) {
-  if (book.coverImage) {
-    return (
-      <div
-        aria-hidden="true"
-        className={cn(
-          'relative aspect-[2/3] overflow-hidden rounded-xl border-2 border-ink shadow-[2px_2px_0_0_var(--ink)]',
-          className,
-        )}
-      >
-        <Image
-          src={book.coverImage}
-          alt=""
-          fill
-          sizes="(min-width: 1024px) 20vw, 45vw"
-          className="object-cover"
-        />
-      </div>
-    )
-  }
-
+export default function BookCover({ book }: { book: (typeof books)[number] }) {
+  const [failed, setFailed] = useState(false);
   return (
     <div
-      aria-hidden="true"
-      className={cn(
-        'relative flex aspect-[2/3] flex-col justify-between overflow-hidden rounded-xl border-2 border-ink p-4 pl-6 shadow-[2px_2px_0_0_var(--ink)]',
-        toneClasses[book.tone],
-        className,
-      )}
+      className="relative aspect-[3/4] w-full overflow-hidden rounded-r-lg rounded-l-sm shadow-[5px_7px_0_#14163a20,0_10px_18px_#14163a20]"
+      style={{ background: book.color }}
     >
-      <span className="absolute inset-y-0 left-3 w-px bg-current opacity-20" />
-      <p className="text-lg leading-tight font-black tracking-tight text-balance sm:text-xl">{book.title}</p>
-      <p className="text-xs font-bold tracking-widest uppercase">{book.author}</p>
+      {book.cover && !failed ? (
+        <img
+          src={`https://covers.openlibrary.org/b/isbn/${book.cover}-L.jpg?default=false`}
+          alt={`${book.title} cover`}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <div className="flex h-full flex-col justify-between p-3 text-white">
+          <BookOpen className="size-6 opacity-70" />
+          <div>
+            <p className="text-sm font-black leading-tight">{book.title}</p>
+            <p className="mt-2 text-[10px] opacity-80">{book.author}</p>
+          </div>
+          <span className="text-[9px] uppercase tracking-widest opacity-70">
+            {book.edition}
+          </span>
+        </div>
+      )}
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-black/30 to-transparent" />
     </div>
-  )
+  );
 }
